@@ -45,7 +45,8 @@ deleted, and the commit it came from is written to `DEPLOYED-VERSION.txt`.
 
 The title bar of the main window shows the version of the build that is running, read from
 `VERSION`; every commit raises its last number, so two installations can be compared at a
-glance.
+glance. The pre-commit hook that does this is activated once per working copy with
+`sh .githooks/installieren.sh`.
 
 Installing, in one line in the RDP session:
 
