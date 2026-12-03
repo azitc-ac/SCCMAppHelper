@@ -35,8 +35,8 @@ function Show-InventoryDialog {
         [string]$SourceRoot = '',
         [bool]$SiteRead = $true,
         # Application names to select when the window opens. The window is built
-        # again after every action, and losing the row that was just worked on
-        # meant finding it again each time.
+        # again after every action, so the row that was just worked on stays
+        # selected.
         [string[]]$Select = @()
     )
 
@@ -260,7 +260,7 @@ function Show-InventoryDialog {
         return $button
     }
 
-    # Settings gear, as before.
+    # Settings gear.
     $settingsButton = New-Object Windows.Controls.Button
     $settingsButton.ToolTip = 'Settings'
     $settingsButton.Padding = '10,4'
@@ -535,9 +535,8 @@ function Open-EditDialog {
     $stackPanel.Orientation = 'Vertical'
     $stackPanel.HorizontalAlignment = 'Stretch'
 
-    # Label and value share a row. Stacking them cost two rows per field, which
-    # pushed a nine column record past the bottom of the screen without making
-    # the pairs any easier to read.
+    # Label and value share a row, so a record with many columns still fits on
+    # the screen.
     $fieldGrid = New-Object Windows.Controls.Grid
     $labelColumn = New-Object Windows.Controls.ColumnDefinition
     $labelColumn.Width = New-Object Windows.GridLength -ArgumentList 150
@@ -818,8 +817,7 @@ function Open-EditDialog {
         $syncMethod = {
             # SelectedItem, not Text: inside SelectionChanged the Text of a
             # ComboBox still holds the previous pick, and the hint under the
-            # pattern field then described the method just left ("ich stelle
-            # auf File und dann kommt ein Hinweis zu Registry").
+            # pattern field would describe the method just left.
             $method = [string]$textBoxes['DetectionMethod'].SelectedItem
             if (-not $method) { $method = [string]$textBoxes['DetectionMethod'].Text }
             if ($method) { $method = $method.Trim() }
@@ -878,8 +876,8 @@ function Open-EditDialog {
         })
     }
 
-    # Prefill from a setup file - this replaces add-NewMSIToAppsCSV.ps1 and is
-    # what keeps the naming in Apps.csv unambiguous.
+    # Prefill from a setup file - this is what keeps the naming in Apps.csv
+    # unambiguous.
     $msiButton = New-Object Windows.Controls.Button
     $msiButton.Content = 'From MSI...'
     $msiButton.Width = 100

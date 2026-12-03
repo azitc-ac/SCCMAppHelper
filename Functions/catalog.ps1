@@ -378,7 +378,7 @@ function Select-CatalogInstaller {
         # Some manifests differ only by language - SQL Server Management Studio
         # offers twelve installers, all x64 and all burn, one per locale. Ranking
         # on architecture and type alone leaves the order to chance, and the
-        # first one happened to be Russian.
+        # first one may be in any language.
         $localeRank = if (-not $entryLocale)                              { 1 }   # no locale: language neutral
                       elseif ($entryLocale -eq $Locale)                   { 0 }
                       elseif ($entryLocale -like ($Locale.Split('-')[0] + '-*')) { 2 }
@@ -623,8 +623,7 @@ function ConvertTo-CatalogAppRow {
     The repository cannot be searched by product name - it is keyed by publisher,
     and building an index of it does not hold up: the tree API answers
     intermittently and, when it does answer, comes back incomplete without
-    setting its own truncated flag (373 publisher/package pairs for a letter
-    holding 562 publishers). So the curated list is the searchable part, and
+    setting its own truncated flag. So the curated list is the searchable part, and
     anything found the hard way once should not have to be found that way again.
 #>
 function Add-CatalogEntry {
@@ -690,7 +689,7 @@ function Find-CatalogPackage {
     param(
         [Parameter(Mandatory = $true)][string]$Query,
         [int]$MaxPublishers = 8,
-        # Skip the index and walk GitHub - what the tool did before the index.
+        # Skip the index and walk GitHub - the fallback path.
         [switch]$NoIndex
     )
 
@@ -787,8 +786,8 @@ function Read-CatalogPackage {
 
     # @() around it, because a package with exactly one version comes back as a
     # bare string - PowerShell unrolls a single element array on the way out of
-    # a function - and [0] on a string is its first character. Process Explorer
-    # has one version, 17.13, and the tool went looking for version "1".
+    # a function - and [0] on a string is its first character: a package whose
+    # only version is 17.13 would be looked up as version "1".
     $latest = @(Get-CatalogPackageVersion -PackageIdentifier $selection.PackageId)[0]
     Write-Ok "Newest version in the repository: $latest"
 

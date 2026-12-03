@@ -45,33 +45,33 @@
     ],
     "sites": [
         {
-            "name": "Customer (P01)",
+            "name": "Production (P01)",
             "siteCode": "P01",
-            "siteServer": "CMSERVER",
-            "sqlServer": "CMSERVER",
+            "siteServer": "cm01.contoso.com",
+            "sqlServer": "cm01.contoso.com",
             "database": "",
-            "sourceRoot": "\\\\CMSERVER\\Sources\\Applications",
+            "sourceRoot": "\\\\cm01.contoso.com\\Sources\\Applications",
             "sourceRootLocal": "E:\\Sources\\Applications",
-            "distributionPointName": "CMSERVER.customer.example",
+            "distributionPointName": "cm01.contoso.com",
             "distributionPointGroupName": "",
             "limitingCollectionName": "All Systems",
             "applicationFolderPath": "",
             "collectionFolderPath": ""
         },
         {
-            "name": "L01 (LAB01.lab.example)",
-            "siteCode": "L01",
-            "siteServer": "LAB01.lab.example",
-            "sqlServer": "LAB01.lab.example",
-            "database": "CM_L01",
-            "sourceRoot": "\\\\LAB01.lab.example\\Sources\\Applications",
+            "name": "Test (T01)",
+            "siteCode": "T01",
+            "siteServer": "cm02.contoso.com",
+            "sqlServer": "cm02.contoso.com",
+            "database": "CM_T01",
+            "sourceRoot": "\\\\cm02.contoso.com\\Sources\\Applications",
             "sourceRootLocal": "C:\\Sources\\Applications",
-            "distributionPointName": "LAB01.lab.example",
+            "distributionPointName": "cm02.contoso.com",
             "distributionPointGroupName": "",
             "limitingCollectionName": "All Systems",
             "applicationFolderPath": "",
             "collectionFolderPath": "Deployment\\Software"
         }
     ],
-    "activeSite": "L01 (LAB01.lab.example)"
+    "activeSite": "Test (T01)"
 }

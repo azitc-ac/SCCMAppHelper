@@ -22,7 +22,7 @@
     Which branch to pull. Defaults to main.
 
 .PARAMETER Token
-    Only needed if the repository is ever made private again.
+    Only needed for a private repository or fork.
 
 .PARAMETER WhatIf
     Say what would be replaced, change nothing.
@@ -64,9 +64,9 @@ if (-not $root) { $root = (Get-Location).Path }
 
 # Kept as they are on this machine. Matched against the path inside the
 # repository, so a file of the same name somewhere else is still updated.
-# config.json is not in the repository at all any more - the tool creates it
-# from config.sample.json on first start - but it stays listed here so an
-# installation that still has a tracked one from an older version keeps it.
+# config.json is not in the repository - the tool creates it from
+# config.sample.json on first start - but it stays listed here so an
+# installation that has a tracked copy keeps it.
 $keep = @(
     'Config\config.json'
     'Apps.csv'
@@ -98,7 +98,7 @@ if ($Token) { $headers['Authorization'] = "Bearer $Token" }
 
 # -WhatIf:$false throughout the download: fetching and unpacking into a temp
 # folder changes nothing about the installation, and without it a dry run would
-# have nothing to compare against - it failed on the missing folder instead.
+# have nothing to compare against.
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ("SCCMAppHelper-update-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Path $temp -Force -WhatIf:$false
 $zip  = Join-Path $temp 'repo.zip'
@@ -111,7 +111,7 @@ catch {
     $status = ''
     try { $status = [int]$_.Exception.Response.StatusCode } catch { }
     switch ($status) {
-        401     { throw "GitHub asked for authentication - is the repository private again? Then pass -Token." }
+        401     { throw "GitHub asked for authentication - is the repository private? Then pass -Token." }
         403     { throw "GitHub refused the request (403). Unauthenticated calls are limited to 60 per hour - wait, or pass -Token." }
         404     { throw "Neither the repository nor the branch [$Branch] was found." }
         default { throw ("Download failed: {0}" -f $_.Exception.Message) }

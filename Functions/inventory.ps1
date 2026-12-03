@@ -93,8 +93,8 @@ function Get-AppPackage {
     the site actually carries.
 
     Reading a property that is not there answers $null, and [int]$null is 0 -
-    indistinguishable from "no distribution point has it". That is how content
-    sitting on every distribution point reported "targeted, not there yet" for
+    indistinguishable from "no distribution point has it", and content sitting
+    on every distribution point would report "targeted, not there yet" for
     ever. Returns -1 when none of the names exist, so the caller can tell an
     unknown shape from a real zero.
 #>
@@ -209,10 +209,10 @@ function Get-CMApplicationState {
     }
 
     # The site database first: every application and deployment type digest
-    # in two queries, 0.5 s where Get-CMApplication took 1.9 s for 22
-    # applications - and the provider fetches the package XML per application,
-    # so a site with two hundred of them pays for each. The provider path
-    # below stays as it was, for a site whose database is not reachable.
+    # in two queries, a fraction of what Get-CMApplication takes - the provider
+    # fetches the package XML per application, so a site with two hundred of
+    # them pays for each. The provider path below is the fallback for a site
+    # whose database is not reachable.
     $fromSql = $null
     if ($Config.sqlServer -and $Config.database) {
         try { $fromSql = Get-CMApplicationStateFromSql -Config $Config -EntryOf $entryOf } catch { Write-Info ("site database not used: {0}" -f $_.Exception.Message); $fromSql = $null }
@@ -229,10 +229,9 @@ function Get-CMApplicationState {
         }
 
         # Only the count per application is needed, and SMS_ApplicationAssignment
-        # answers that straight from the provider: 0.2 s for 49 deployments where
-        # Get-CMApplicationDeployment took 5.6 s (it fetches the status of every
-        # deployment as well) - half of what "Reading the share and the site"
-        # used to cost. The cmdlet stays as the fallback; a failure of both
+        # answers that straight from the provider, far faster than
+        # Get-CMApplicationDeployment (which fetches the status of every
+        # deployment as well). The cmdlet stays as the fallback; a failure of both
         # leaves the count at zero and says so, rather than taking the whole
         # inventory down.
         if (-not $fromSql) {
@@ -253,11 +252,10 @@ function Get-CMApplicationState {
         #
         # The counters are read by name from a list of candidates, because a
         # property that is not there answers $null, [int]$null is 0, and a count
-        # of zero is indistinguishable from "none of them have it". That is how
-        # content sitting on every distribution point reported "targeted, not
-        # there yet" for ever: the class calls its success counter NumberSuccess
-        # on some site versions and NumberInstalled on others, and reading only
-        # one of the two made the other one look like nothing had arrived.
+        # of zero is indistinguishable from "none of them have it": the class
+        # calls its success counter NumberSuccess on some site versions and
+        # NumberInstalled on others, and reading only one of the two would make
+        # the other one look like nothing had arrived.
         try {
             $byPackage = @{}
             foreach ($status in @(Get-CMDistributionStatus -ErrorAction Stop)) {
@@ -409,13 +407,11 @@ function Get-AppInventory {
                 $parsed = Split-AppFolderName -FolderName $entry.AppName
                 $key = & $keyOf $parsed.Name $parsed.Version
                 # An application that exists only in the site gets a row too,
-                # ours or not. Skipping the foreign ones made the documented
-                # view "In the site, not on the share" unable to show the very
-                # rows it is for: on the lab site two applications - one of them
-                # a customer package - were in the site, in no view, and in no
-                # count, with nothing saying so.
+                # ours or not. Otherwise the view "In the site, not on the
+                # share" could not show the very rows it is for, and they would
+                # be in no view and in no count.
                 if (-not $rows.Contains($key) -and $entry.Location) {
-                    # Built by hand or by the predecessor tool: the folder is not named after
+                    # Built by hand or by another tool: the folder is not named after
                     # the application, but the deployment type's content location names the
                     # folder. That package row becomes this application's row.
                     $loc = ([string]$entry.Location).TrimEnd('\').ToLowerInvariant()
@@ -445,8 +441,8 @@ function Get-AppInventory {
                     $row.Site = 'Foreign'
                 }
                 elseif ($row.HasPackage -and $entry.Fingerprint) {
-                    # From the walk the package already had - this used to be a
-                    # third pass over every published package.
+                    # From the walk the package already had - no extra pass over
+                    # the published packages.
                     $row.SourceChanged = ($row.Fingerprint -ne $entry.Fingerprint)
                     $row.Site = $(if ($row.SourceChanged) { 'Published, source changed' } else { 'Published' })
                 }
@@ -680,9 +676,8 @@ function ConvertTo-FileAppRow {
 }
 
 <#
-    Opens the folder and the script of a package the way the old packaging
-    assistant did - only wanted when the tool could not put the installer in
-    Files itself.
+    Opens the folder and the script of a package for editing by hand - only
+    wanted when the tool could not put the installer in Files itself.
 #>
 function Open-PackageForEditing {
     param(
@@ -950,9 +945,9 @@ function Remove-AppDefinition {
         return
     }
 
-    # A row is one of three things the list joins; deleting only the row left
-    # the package folder, and the application kept showing up as "Imported" -
-    # "nach delete definition taucht die app immer noch auf". So Delete takes
+    # A row is one of three things the list joins; deleting only the row would
+    # leave the package folder, and the application would keep showing up as
+    # "Imported". So Delete takes
     # the package folder with it, and a version that is published in the site
     # is not touched here at all: that is Retire > Remove, which takes the
     # application, the folder and the row apart in the right order.
@@ -997,11 +992,9 @@ function Build-AppPackages {
                 continue
             }
             # A package the tool has not taken over yet is imported even when a
-            # row exists (a row from the older scripts next to their package):
-            # Import reads the script's sections into the row and keeps what
-            # the row already says; a plain rebuild would write the row over
-            # the script. Edge on the lab share was that case - row, MSI
-            # package, no tool blocks, status Foreign, and Build greyed out.
+            # row exists (a row next to a package built elsewhere): Import reads
+            # the script's sections into the row and keeps what the row already
+            # says; a plain rebuild would write the row over the script.
             if ($row.HasDefinition -and ($row.IsManaged -or -not $row.HasPackage)) {
                 $packageRoot = New-AppPackage -App (ConvertTo-AppRecord -Source $row.Row) -Config $Config
                 if (-not $row.HasPackage -and $rows.Count -eq 1) { Open-PackageForEditing -PackageRoot $packageRoot -Config $Config }

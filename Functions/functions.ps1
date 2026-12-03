@@ -424,10 +424,9 @@ function Get-AppColumnDefault {
 <#
     An empty app record carrying exactly the columns of the app list.
 
-    Every record the tool builds comes from here. Three call sites used to spell
-    the same literal out by hand, and adding UninstallPrevious to two of them
-    was enough to make publishing fail with "the property cannot be found on
-    this object" - a record built from the column list cannot fall behind it.
+    Every record the tool builds comes from here, so a record built from the
+    column list cannot fall behind it - a missing column would make publishing
+    fail with "the property cannot be found on this object".
 #>
 function New-AppRecord {
     $app = New-Object psobject
@@ -469,10 +468,9 @@ function Update-AppListSchema {
     $order  = $script:AppListColumns + ($existingColumns | Where-Object { $_ -notin $script:AppListColumns })
     $sorted = @($upgraded | Sort-Object Name, Version)
 
-    # This runs on every read of the list, and it used to write the file every
-    # time - a write to the share for a question that is almost always "nothing
-    # to do". The file is only rewritten when a column is missing or the rows
-    # are genuinely out of order.
+    # This runs on every read of the list, and the answer is almost always
+    # "nothing to do" - so the file is only rewritten when a column is missing
+    # or the rows are genuinely out of order, not on every read.
     $before = ($rows    | ForEach-Object { '{0}|{1}' -f $_.Name, $_.Version }) -join "`n"
     $after  = ($sorted  | ForEach-Object { '{0}|{1}' -f $_.Name, $_.Version }) -join "`n"
     if (-not $missing -and $before -eq $after) { return }
@@ -532,11 +530,9 @@ function ConvertTo-CMContentPath {
 
     Flat is the default because nothing else belongs beside the content: what
     ConfigMgr needs on top of it - detection script and icon - is rendered into a
-    temporary folder at publish time by New-PublishArtifact. The Content
-    subfolder existed to keep the old _Helper out of what is distributed; with
-    that gone it wrapped a single folder and cost eight characters of path
-    length, which is what pushed six files of an SQL Server Management Studio
-    package past the 260 character limit.
+    temporary folder at publish time by New-PublishArtifact. A Content
+    subfolder costs eight characters of path length, which matters for large
+    packages with deep folder trees close to the 260 character limit.
 #>
 function Get-PackageContentPath {
     param(
@@ -546,7 +542,7 @@ function Get-PackageContentPath {
 
     if (Get-ADTScript -ContentRoot (Join-Path $PackageRoot 'Content')) { return (Join-Path $PackageRoot 'Content') }
     if (Get-ADTScript -ContentRoot $PackageRoot)                       { return $PackageRoot }
-    if (Get-ADTScript -ContentRoot (Join-Path $PackageRoot 'in'))      { return (Join-Path $PackageRoot 'in') }   # the predecessor tool's layout
+    if (Get-ADTScript -ContentRoot (Join-Path $PackageRoot 'in'))      { return (Join-Path $PackageRoot 'in') }   # another tool's layout
     if ($Config.packageLayout -eq 'Flat') { return $PackageRoot }
     return (Join-Path $PackageRoot 'Content')
 }
@@ -557,8 +553,8 @@ function Get-PackageContentPath {
         4   Invoke-AppDeployToolkit.ps1, $adtSession block, Config\config.psd1
         3   Deploy-Application.ps1, $appVendor variables, AppDeployToolkitConfig.xml
 
-    Where a package comes from does not matter - the older scripts, another
-    tool, a hand made folder - as long as it is "<Name> - <Version>" with a
+    Where a package comes from does not matter - another tool, a hand made
+    folder - as long as it is "<Name> - <Version>" with a
     PSADT structure inside. Returns $null for anything else, which the
     inventory shows as Legacy and leaves alone.
 #>
@@ -605,11 +601,10 @@ function Get-PackageCommandLine {
     It exists because Update-CMDistributionPoint creates a *new content object*
     every time it runs, not a new version of the existing one. A client treats
     that as content it has never seen and downloads the whole package again.
-    Publishing an unchanged package three times therefore left three complete
-    copies in the client cache, filled it, and from then on every distribution
-    failed with 0x87D01201 while the client quietly went on running the old
-    content - the source, the application and the deployment all looked correct
-    the whole time.
+    Refreshing an unchanged package therefore fills the client cache with
+    copies of the same content; once it is full, further distributions fail
+    with 0x87D01201 while the client keeps running the old content - so the
+    content is only refreshed when it really changed.
 
     The fingerprint is kept in the deployment type comment, which Set-CM
     ScriptDeploymentType writes without touching the content object.
@@ -643,8 +638,8 @@ function Measure-ContentFolder {
     $bytes  = [long]0
     $newest = [long]0
     # Counted separately on purpose: the fingerprint counts the files it could
-    # actually stat, exactly as it did when it was its own function. The
-    # deployment types on the site carry fingerprints in that shape, and a
+    # actually stat. The deployment types on the site carry fingerprints in
+    # that shape, and a
     # different count would report every published package as changed.
     $statted = 0
 
@@ -681,8 +676,8 @@ function Measure-ContentFolder {
 
     The list is read again after every action, and walking a share of packages
     three times over - once for the file count, once for the path length, once
-    for the fingerprint - was most of the wait. The walk happens once now, and
-    the result is kept until something changes it: Refresh drops everything,
+    for the fingerprint - would be most of the wait. So the walk happens once,
+    and the result is kept until something changes it: Refresh drops everything,
     and an action that touches a package drops that package
     (Clear-InventoryCache).
 #>
@@ -710,8 +705,8 @@ function Get-PackageScan {
 
     Read-ADTMetadata parses the whole script through the AST, which is right
     when the values are about to be written back but far too much for filling
-    one column of a list: it was 40 ms per package, on every read. Here the
-    line is picked out of the text and the answer is kept for the session.
+    one column of a list on every read. Here the line is picked out of the text
+    and the answer is kept for the session.
 #>
 $script:PackagePublisherCache = @{}
 
@@ -798,11 +793,8 @@ function Get-DeploymentTypeFingerprint {
     deployment type is not.
 
     The local path is not what counts. The site addresses the package through
-    the content share, and a long server name is enough to make the difference:
-    the deepest file of an SQL Server Management Studio package measures 259
-    characters under \\LAB01.lab.example and 265 under \\CMSERVER.customer.example. The
-    same package, published from the same tool, works on one site and not on
-    the other.
+    the content share, so the server name is part of every path: a package that
+    fits under a short server name can be past the limit under a longer one.
 #>
 function Get-OverlongContentPath {
     param(
@@ -965,14 +957,13 @@ function Insert-Commands {
     Writes the install or uninstall command from Apps.csv into the PSADT script,
     inside a marked block that is rewritten on every build.
 
-    It used to be inserted once, when the template was created, and never again -
-    because inserting twice would have produced the command twice. That made the
-    package silently outrank the master list: editing the row changed nothing,
-    and Set-ADTAppMetadata rewrote the file on every build anyway, so the
-    timestamp moved and the command did not. A wrong install command survived
-    every attempt to correct it.
+    Without the block a command could only be inserted once, when the template
+    is created - inserting twice would produce the command twice - and the
+    package would silently outrank the master list: editing the row would change
+    nothing, and a wrong install command would survive every attempt to correct
+    it.
 
-    The block makes rewriting safe, so the row is the source of truth again.
+    The block makes rewriting safe, so the row is the source of truth.
 
     A package that has no block yet is only written into when its section is
     still empty. If somebody put a command there by hand it stays, and the
@@ -985,10 +976,9 @@ function Repair-CommandLine {
         into the script unquoted, -ProductCode {102DCD41-...} fails at run time
         with "Cannot evaluate parameter 'ProductCode' because its argument is
         specified as a script block and there is no input" - a message that
-        says nothing about the missing quotes. An older version of this tool
-        wrote packages like that and the uninstall failed on the client every
-        time, so the quotes are restored here instead of being left to whoever
-        fills in the app list.
+        says nothing about the missing quotes. A package carrying such a line
+        fails on the client every time, so the quotes are restored here instead
+        of being left to whoever fills in the app list.
     #>
     param([string]$Line)
 
@@ -1025,9 +1015,9 @@ function Test-PackageSectionEnd {
 }
 
 <#
-    Until 2026-09-16 the tool's uninstall-previous block was tagged "PreInstall"; that tag now
-    belongs to the row's PreInstallCmd. A package built before gets its block re-tagged once,
-    recognised by the filter variable only that block carries.
+    The tag "PreInstall" belongs to the row's PreInstallCmd. A package whose uninstall-previous
+    block still carries that tag gets it re-tagged once, recognised by the filter variable only
+    that block carries.
 #>
 function Rename-UninstallPreviousTag {
     param([Parameter(Mandatory = $true)][string]$FilePath)
@@ -1243,7 +1233,7 @@ function Set-PackageCommand {
 <#
     Name and version of a package: the folder name when it follows "<Name> - <Version>",
     else AppName / AppVersion from the PSADT script inside (a package built by hand or
-    by the predecessor tool, "Oracle_Database_Client-19cx64" with the script saying
+    by another tool, "Oracle_Database_Client-19cx64" with the script saying
     Oracle_Database_Client 19c).
 #>
 function Get-PackageIdentity {
@@ -1288,17 +1278,17 @@ function Test-AppFlag {
     resource, but in the strings of its stub: "Inno Setup" in an Inno Setup
     installer, "Nullsoft" in an NSIS one, ".wixburn" in the PE header of a Burn
     bundle, "InstallShield" in an InstallShield one, and 7-Zip's own installer
-    describes itself as "7-Zip Installer". Measured on the packages of the lab
-    share: FileZilla (NSIS), SQL Server Management Studio 20 and the .NET
-    desktop runtime (Burn), 7-Zip (its SFX) were all told apart by the first
-    six megabytes of the file; the Office bootstrapper, the Visual Studio style
-    SSMS 22 installer and Oracle's setup.exe carry none of the markers and stay
-    'unknown', where /S remains the guess it always was.
+    describes itself as "7-Zip Installer". FileZilla (NSIS), SQL Server
+    Management Studio 20 and the .NET desktop runtime (Burn) and 7-Zip (its SFX)
+    are told apart by the first six megabytes of the file; the Office
+    bootstrapper, the Visual Studio style SSMS 22 installer and Oracle's
+    setup.exe carry none of the markers and stay 'unknown', where /S remains a
+    guess.
 
     The uninstall switch is what Uninstall-ADTApplication hands to the
     product's uninstall command as -AdditionalArgumentList. PSADT takes the
     QuietUninstallString when the uninstall key has one and the UninstallString
-    otherwise (measured in the module source), and appends what it is given -
+    otherwise (see the module source), and appends what it is given -
     so a switch is only worth adding where the vendor did not supply a silent
     command of its own.
 #>
@@ -1436,8 +1426,8 @@ function Get-UninstallPreviousCommand {
     param(
         [Parameter(Mandatory = $true)]$App,
         # What this package installs - 'MSI' when Files\ holds an MSI, 'EXE' otherwise.
-        # An entry of the other kind is removed whatever its version: an EXE-installed
-        # 7-Zip 26.01 next to an MSI-installed 7-Zip 26.02 was the case that showed why.
+        # An entry of the other kind is removed whatever its version - an EXE-installed
+        # 7-Zip 26.01 next to an MSI-installed 7-Zip 26.02, say.
         # Two installers of one product share a folder, and the one this package does
         # not manage would otherwise stay registered for ever, its files owned by ours.
         [ValidateSet('MSI', 'EXE')][string]$InstallerType = 'EXE'
@@ -1548,8 +1538,8 @@ function New-DetectionScript {
     # of sitting beside it. It is copied verbatim - only the tool signature is
     # prepended, so an application published from it is recognisable as ours
     # just like the generated ones.
-    # "Custom" is the name this method had before detection went native; rows
-    # written back then still say it, so both are accepted.
+    # "Custom" is accepted as another name for this method, so rows that say
+    # it still work.
     if ($method -in 'Script', 'Custom') {
         if ($CustomSource -and (Test-Path -LiteralPath $CustomSource)) {
             $header = "# Generated by SCCMAppHelper $toolVersion - https://blog.zarenko.net" + [Environment]::NewLine +
@@ -1758,21 +1748,18 @@ function New-AppPackage {
     $author = $Config.packageAuthor
     if ([string]::IsNullOrWhiteSpace($author)) { $author = $env:USERNAME }
 
-    # Name, vendor and version go into the script for every package. Until 2026-09-15 an
-    # MSI package left them empty and relied on PSADT's zero-config MSI deployment, which
-    # only fires while AppName is empty - and Set-ADTAppMetadata never blanks a field, so a
-    # package once built with another detection method kept its AppName, zero-config stayed
-    # off, the Install block was empty and every install ended with exit 0 and nothing on the
-    # device (0x87D00324 on the lab client and on a customer client). The MSI is now installed
-    # by an explicit Start-ADTMsiProcess written into the Install and Uninstall blocks.
+    # Name, vendor and version go into the script for every package. An MSI package does not
+    # rely on PSADT's zero-config MSI deployment, which only fires while AppName is empty -
+    # Set-ADTAppMetadata never blanks a field, so a package once built with another detection
+    # method would keep its AppName, zero-config would stay off, and every install would end
+    # with exit 0 and nothing on the device (0x87D00324). The MSI is installed by an explicit
+    # Start-ADTMsiProcess written into the Install and Uninstall blocks.
     Set-ADTAppMetadata -ContentRoot $contentPath -Publisher $App.Publisher -Name $App.Name -Version $App.Version -Author $author
     Write-Ok 'PSADT script metadata filled in.'
 
-    # The installer goes into Files\ first. Until 2026-09-18 it was moved in after the
-    # commands were written and the checks run, so the first build of a package from a
-    # downloaded MSI saw no MSI in Files: it warned "EXE package without UninstallCmd" and
-    # "ProductCode set, but no MSI in Files" about an MSI, and wrote the EXE-style commands -
-    # only the rebuild after an Edit got it right.
+    # The installer goes into Files\ first, before the commands are written and the checks
+    # run - otherwise the first build of a package from a downloaded MSI would see no MSI in
+    # Files, warn about an EXE package and write EXE-style commands.
     if ($InstallerPath) { Copy-PackageInstaller -ContentRoot $contentPath -InstallerPath $InstallerPath -Config $Config }
 
     # What this package actually installs decides the commands, which foreign installations
@@ -1780,8 +1767,7 @@ function New-AppPackage {
     $packageMsi = Get-PackageMsi -ContentRoot $contentPath
 
     # The commands are rewritten on every build, so the Apps.csv row stays the
-    # source of truth. Correcting a row used to change nothing at all, because
-    # the injection ran once and never again. An MSI package gets its commands
+    # source of truth. An MSI package gets its commands
     # from the MSI in Files; the row's fields are ignored for it (the editor
     # greys them out).
     $adtScript = (Get-ADTScript -ContentRoot $contentPath).Path
@@ -1917,8 +1903,8 @@ function Resolve-PackageApp {
         }
     }
 
-    # "Custom" was the name for script detection before the native clauses
-    # became the default - keep reading it so older rows still work.
+    # "Custom" is accepted as another name for script detection, so rows that
+    # say it still work.
     if ($app.DetectionMethod -eq 'Custom') { $app.DetectionMethod = 'Script' }
     if ([string]::IsNullOrWhiteSpace($app.DetectionMethod)) { $app.DetectionMethod = 'Registry' }
 
@@ -1946,9 +1932,8 @@ function Resolve-PackageApp {
 
     # A registry detection with no key can still be answered when the package
     # deploys a single MSI: the ProductCode *is* the uninstall key of an MSI
-    # installed product. That is what makes the packages the older scripts built
-    # publishable without filling anything in by hand - their rows carry an empty
-    # DetectionPattern, which used to mean "DisplayName like <Name>*".
+    # installed product. That makes packages whose rows carry an empty
+    # DetectionPattern publishable without filling anything in by hand.
     if ($app.DetectionMethod -eq 'Registry' -and -not $app.DetectionPattern -and -not $app.ProductCode) {
         $contentPath = Get-PackageContentPath -PackageRoot $PackageRoot -Config $Config
         $msi = Get-PackageMsi -ContentRoot $contentPath
@@ -1986,8 +1971,8 @@ function New-PublishArtifact {
             -Config $Config
     }
 
-    # A logo shipped with the package wins - that is where packages built with
-    # the older scripts keep their icon.
+    # A logo shipped with the package wins - a package can carry its own icon
+    # there.
     $iconPath    = Join-Path $artifactPath 'logo.png'
     $shippedLogo = Join-Path $contentPath 'SupportFiles\logo.png'
     if (Test-Path -LiteralPath $shippedLogo) {
@@ -2032,7 +2017,7 @@ function New-PublishArtifact {
     clause is built, which is after the application has been created. What comes
     back then is "Cannot validate argument on parameter 'Path'" and nothing else:
     no path, no reason, and an application left behind without a deployment
-    type. A typo like %\ProgramFiles% got that far because it does have a parent
+    type. A typo like %\ProgramFiles% gets that far because it does have a parent
     and a file name - it is simply not a path.
 #>
 function Get-DetectionFilePathProblem {
@@ -2113,11 +2098,11 @@ function New-AppDetectionClause {
             if (-not $key) {
                 throw 'DetectionMethod is Registry but DetectionPattern holds no uninstall key (and there is no ProductCode to derive it from).'
             }
-            # A wildcard is a leftover from when Registry detection meant
-            # "DisplayName like ...". A native clause needs one exact key, and it
-            # would take the wildcard without complaint and then match nothing.
+            # A wildcard is a DisplayName pattern, not a key. A native clause
+            # needs one exact key, and it would take the wildcard without
+            # complaint and then match nothing.
             if ($key -match '[*?]') {
-                throw "DetectionPattern [$key] is a DisplayName pattern, not an uninstall key - registry detection needs the exact key since it became a native clause."
+                throw "DetectionPattern [$key] is a DisplayName pattern, not an uninstall key - registry detection needs the exact key."
             }
             if ($key -notmatch '^(SOFTWARE|SYSTEM)\\') {
                 $key = "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$key"
@@ -2334,8 +2319,8 @@ function Get-PackageMetadata {
     $msi = Get-PackageMsi -ContentRoot $contentPath
 
     # A package with one MSI in Files is an MSI package, whatever the session metadata
-    # says - the tool fills AppName for every package since 2026-09-15 (the property keeps
-    # its old name so its readers need no change).
+    # says - the tool fills AppName for every package (the property is still called
+    # isZeroConfigMsi so its readers need no change).
     $isZeroConfigMsi = ($null -ne $msi)
 
     $name        = $parsed.Name
@@ -2417,7 +2402,7 @@ function Add-AppListRow {
 
 <#
     Takes over a package that was not built by this tool - typically a PSADT
-    folder created by the older create-AppsInCM workflow - by stamping its
+    folder created by hand or by another tool - by stamping its
     metadata into the PSADT script and appending it to the master list. Name
     and version come from the folder name, the remaining details from Apps.csv
     or from the PSADT script.
@@ -2521,9 +2506,9 @@ function Import-AppPackage {
     # source of truth from here on. Same lines, only wrapped.
     # An MSI package gets the same Install and Uninstall commands a build writes
     # (Start-ADTMsiProcess on the MSI in Files): its row has none, and without
-    # a block written the script kept no trace of the tool - the package stayed
-    # "Foreign" after the import, and an install ran PSADT's zero-config path,
-    # which is off as soon as AppName is set (see New-AppPackage).
+    # a block the script would keep no trace of the tool - the package would
+    # stay "Foreign" after the import, and an install would rely on PSADT's
+    # zero-config path, which is off as soon as AppName is set (see New-AppPackage).
     $packageMsi = Get-PackageMsi -ContentRoot $content
     foreach ($section in @($script:PackagePhases.Keys)) {
         $command = [string]$app.($script:PackagePhases[$section])
@@ -2601,8 +2586,8 @@ function Publish-CMApplication {
     Write-Step "Publishing to ConfigMgr: $appFullName"
     Write-Info "Content location: $contentUnc"
 
-    # The artifact folder below %TEMP% has to go even when publishing throws -
-    # a package that is refused used to leave one behind on every attempt.
+    # The artifact folder below %TEMP% has to go even when publishing throws,
+    # or a package that is refused would leave one behind on every attempt.
     try {
         Invoke-InCMSite -Config $Config -ScriptBlock {
 
@@ -2964,8 +2949,7 @@ function Update-AppCollections {
 
 <#
     Rebuilds a collection of clients that have an older version installed than
-    the version currently deployed as required (ported from
-    create-CollForOutdatedApps.ps1).
+    the version currently deployed as required.
 #>
 function Update-OutdatedAppsCollection {
     $config = Get-ActiveConfig
@@ -3067,7 +3051,7 @@ WHERE arp.DisplayName0 IS NOT NULL
 
 <#
     Adds or removes a role collection (rol-dev-*) as an include rule of the
-    application collections (ins-*) - ported from add-ServerRoleToAppCollections.ps1.
+    application collections (ins-*).
 #>
 function Edit-RoleCollectionMembership {
     $config = Get-ActiveConfig

@@ -60,7 +60,7 @@ From then on, updating is:
 ```
 
 `-WhatIf` lists what would be replaced without touching anything, `-Branch` pulls another
-branch, and `-Token` is there in case the repository is ever made private again.
+branch, and `-Token` is for a private repository or fork.
 
 ### First run on a new server
 
@@ -193,7 +193,7 @@ buttons:
 * **From winget...** picks the file first - see below - and then reads it the same way.
 
 A file picked through any of the three goes into `Files\` when the record is saved. That
-replaces `add-NewMSIToAppsCSV.ps1` and keeps the naming unambiguous.
+keeps the naming unambiguous.
 
 `InstallCmd` and `UninstallCmd` are written into the PSADT script inside a marked block:
 
@@ -204,13 +204,12 @@ replaces `add-NewMSIToAppsCSV.ps1` and keeps the naming unambiguous.
         # --- SCCMAppHelper Install end ---
 ```
 
-The block is rewritten on every build, so correcting a row reaches the package. Without it the
-code could only be inserted once - inserting twice would have produced the command twice - and
-the package quietly outranked the master list: editing the row changed nothing, while the file
-was rewritten for its metadata anyway, so the timestamp moved and the command did not.
+The block is rewritten on every build, so correcting a row reaches the package. Without a
+marked block the code could only be inserted once - inserting twice would produce the command
+twice - and the package would quietly outrank the master list.
 
-A package built before this has no block. It is written into only when its section is still
-empty; a command somebody put there by hand stays, and the difference is reported instead.
+A package without the block is written into only when its section is still empty; a command
+somebody put there by hand stays, and the difference is reported instead.
 
 A GUID in braces is a script block to PowerShell, not a string, so
 `-ProductCode {102DCD41-...}` fails on the client with a message about script blocks and no
@@ -256,9 +255,9 @@ Three things decide what it removes - two come from the row, one from the packag
 
 * **the kind of installer** this package holds - an MSI in `Files\` or not. An installation of
   the product made by the *other* kind is removed whatever its version. Two installers of one
-  product share a folder; an EXE-installed 7-Zip 26.01 next to an MSI-installed 7-Zip 26.02 was
-  the case that showed it: the version rule alone kept the MSI, which then owned nothing but a
-  registry entry. MSI entries go first (msiexec removes its files cleanly), EXE entries second.
+  product share a folder - an EXE-installed 7-Zip 26.01 next to an MSI-installed 7-Zip 26.02,
+  say: the version rule alone would keep the MSI, which then owns nothing but a registry entry.
+  MSI entries go first (msiexec removes its files cleanly), EXE entries second.
 
 Unticking the box removes the block again on the next build.
 
@@ -340,7 +339,7 @@ The dialog tries, in order:
 1. The **curated list** in `Config\catalog.json` - your own front page, matched first.
 2. The **index**, as above.
 3. The **repository walk** over the GitHub contents API, only when the index cannot be
-   fetched or read. That is the old way and has its limits: the repository is keyed by
+   fetched or read. This fallback has its limits: the repository is keyed by
    **publisher** - `manifests/<letter>/<Publisher>/<Package>` - so it cannot be searched by
    product name, and unauthenticated GitHub allows 60 requests an hour, of which one search
    spends up to fifteen. A full package id (anything containing a dot) is resolved directly.
@@ -394,14 +393,11 @@ at publish time and removed again afterwards - so a fix in the tool reaches
 packages built with an earlier version without touching them.
 
 That is why the content sits in the package folder itself rather than a `Content`
-subfolder. The subfolder existed to keep the tool's own files - the old `_Helper` - out of
-what goes to the distribution points; with those gone it wrapped a single folder for no
-reason, and cost eight characters of path length. Which is not academic: the deepest path in
-an SQL Server Management Studio package reaches 259 characters over UNC, one below the limit,
-and the subfolder pushed six of its files past it. ConfigMgr then reports "Could not find
-file", which points nowhere near the cause.
+subfolder: a subfolder costs eight characters of path length, and large packages with deep
+folder trees come close to the 260 character limit over UNC as it is. Past it, ConfigMgr
+reports "Could not find file", which points nowhere near the cause.
 
-`packageLayout = Subfolder` restores the old shape. Either way the layout of an existing
+`packageLayout = Subfolder` keeps the content in a `Content` subfolder. Either way the layout of an existing
 package is read from the package itself, so both keep working and nothing has to be moved.
 
 ### Path length
@@ -414,10 +410,9 @@ says so in a message right away, while renaming is still cheap. Publishing stops
 anything is created when a file would still land past the limit, and names the files.
 
 The local path is not what decides it - the site reaches the package through the content
-share, so the **server name is part of every path**. The deepest file of an SQL Server
-Management Studio package measures 259 characters under `\\LAB01.lab.example` and 265 under
-`\\CMSERVER.customer.example`. The same package, from the same tool, publishes on one site and not
-on the other.
+share, so the **server name is part of every path**: a package that fits under a short server
+name can be past the limit under a longer one, and then publishes on one site and not on the
+other.
 
 Without the check ConfigMgr reports `could not find file` for a file that is plainly there,
 and it fails halfway: the application is created, the deployment type is not.
@@ -435,7 +430,7 @@ put them and where you will otherwise look for them in vain. They sit next to th
 client logs on purpose - `AppEnforce.log`, `AppDiscovery.log` and the PSADT log of the same
 run are then in one folder and one CMTrace window.
 
-Packages built before this, or by hand, keep whatever their own config says.
+Packages built by hand keep whatever their own config says until the tool builds them.
 
 ### Importing existing packages
 
@@ -486,10 +481,10 @@ so a package built by hand or by an older tool is managed from then on.
 **MSI packages**: the tool writes `Start-ADTMsiProcess -Action Install -FilePath '<the MSI>'`
 into the Install block and the Uninstall counterpart into the Uninstall block; the row's
 command fields are ignored (the editor greys them out). The ProductCode for the detection is
-read from the MSI in `.\Files` at publish time, not from the row. Until 2026-09-15 the tool
-relied on PSADT's zero-config MSI deployment instead, which only fires while `AppName` is
-empty - a package once built with another detection method kept its `AppName`, so nothing
-was installed and every deployment ended in 0x87D00324.
+read from the MSI in `.\Files` at publish time, not from the row. PSADT's zero-config MSI
+deployment is not relied on: it only fires while `AppName` is empty, and a package once built
+with another detection method keeps its `AppName` - nothing would be installed and every
+deployment would end in 0x87D00324.
 
 `$adtSession` is read through the PowerShell AST, so reformatting or double quotes do not
 break it.
@@ -557,8 +552,8 @@ ConfigMgr environments, all remaining keys are shared across sites.
 ```json
 "activeSite": "",
 "sites": [
-    { "name": "Customer (P01)", "siteCode": "P01", "siteServer": "CMSERVER", ... },
-    { "name": "Lab (LAB)",  "siteCode": "LAB", "siteServer": "VMLAB",  ... }
+    { "name": "Production (P01)", "siteCode": "P01", "siteServer": "cm01.contoso.com", ... },
+    { "name": "Test (T01)",       "siteCode": "T01", "siteServer": "cm02.contoso.com", ... }
 ]
 ```
 
@@ -606,9 +601,9 @@ updated, existing collections and deployments are reused.
 unchanged package prints `Content already distributed and unchanged - nothing to send`. That
 is not laziness: `Update-CMDistributionPoint` creates a *new content object* on every call,
 never a new version of the existing one, and every client then downloads the whole package
-again. Three publishes of a five gigabyte package are enough to fill a 20 GB client cache, and
-once it is full every further distribution fails with `0x87D01201` **while the client goes on
-running the old content without reporting anything**. The tool therefore keeps a fingerprint
+again. Repeated refreshes of a large package fill the client cache, and once it is full every
+further distribution fails with `0x87D01201` **while the client goes on running the old content
+without reporting anything**. The tool therefore keeps a fingerprint
 of the content folder - file count, total bytes, newest write time - in the deployment type
 comment and compares it before refreshing.
 
@@ -674,10 +669,5 @@ Two constraints shaped the dialogs and are worth keeping in mind when adding one
   posting it a window message, and User Interface Privilege Isolation blocks that across
   processes - its buttons advertise the Invoke pattern and then throw when it is used. A
   MessageBox in the middle of a workflow makes that workflow impossible to test.
-
-## Notes
-
-`STATUS.md` records what has been tested where, which items are still open and which design
-decisions are already settled - start there when picking the project up again.
 
 Author: alexander@zarenko.net - https://blog.zarenko.net

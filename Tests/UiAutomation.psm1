@@ -2,8 +2,8 @@
     SCCMAppHelper - a small UI Automation driver for the WPF dialogs.
 
     Used by Test-Dialogs.ps1 to run the tool and operate it from a second
-    process, so the dialogs are covered by something other than "it looked
-    right when I clicked it".
+    process, so the dialogs are covered by an automated check rather than
+    by looking at them.
 
     Two things are worth knowing before writing a test with this:
 

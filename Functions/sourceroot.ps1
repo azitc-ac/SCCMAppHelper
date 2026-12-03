@@ -25,9 +25,9 @@
     deployment type is across, because the old root in it is what a second run
     finds the rest by.
 
-    What the site does with it, measured on the lab site (17 deployment types):
-    a changed content location is a NEW content object - every deployment type
-    got a new Content_<guid>, revision +1 - and the distribution manager takes
+    What the site does with it: a changed content location is a NEW content
+    object - every deployment type gets a new Content_<guid>, revision +1 - and
+    the distribution manager takes
     a snapshot from the new path and sends it to the distribution points on its
     own, within a minute, without an Update-CMDistributionPoint. So: DP traffic
     for every package once, and a client that later repairs, uninstalls or
@@ -38,9 +38,9 @@
 
 <#
     Whether a content location lies below a root, with the server spelled any
-    way: \\cm1\Sources\Applications\X and \\CM1.lab.example\Sources\Applications\X
-    are the same place. Older scripts wrote the short name, this tool writes the
-    FQDN, and a site has both. Returns the part below the root ("\X\Content") or
+    way: \\cm01\Sources\Applications\X and \\cm01.contoso.com\Sources\Applications\X
+    are the same place. Other tools may write the short name, this tool writes
+    the FQDN, and a site can have both. Returns the part below the root ("\X\Content") or
     $null.
 #>
 function Get-UncPathBelowRoot {
@@ -79,7 +79,7 @@ function Get-SourceRootMovePlan {
     $onServer = Test-IsLocalComputer -ComputerName $Config.siteServer
 
     # Same volume = one rename; another volume = a copy of everything. A mounted
-    # volume hides behind a plain folder name (the lab's C:\Sources is volume H:),
+    # volume hides behind a plain folder name (C:\Sources can be a volume of its own),
     # so the drive letter alone does not tell: the nearest junction above each
     # path is its volume root.
     $volumeOf = { param([string]$path)
@@ -201,9 +201,9 @@ function Invoke-SourceRootMove {
 
     # 1. the folders. Directory.Move, not Move-Item: on the same volume that is a
     # rename - instant, atomic, nothing is copied, ACLs travel with it. Move-Item
-    # copies and deletes instead (measured: 4 MB of a 35 GB tree copied, then a
-    # "cannot remove" on the first folder the account may not delete, and the
-    # target left half-filled). Across volumes Directory.Move refuses; then it is
+    # copies and deletes instead, stops with "cannot remove" at the first folder
+    # the account may not delete, and leaves the target half-filled. Across
+    # volumes Directory.Move refuses; then it is
     # robocopy /MOVE per package, which keeps what it copied on a failure.
     Write-Step 'Moving the package folders'
     $pending = @($Plan.Packages | Where-Object { -not $_.Done })

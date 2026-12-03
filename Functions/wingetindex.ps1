@@ -135,8 +135,8 @@ function Invoke-WingetIndexQuery {
     # Returning the list plainly does not do that. PowerShell unrolls it, and a
     # result of exactly one row then reaches the caller as that row itself:
     # $rows[0] is the first *column* and $rows[0][0] its first character.
-    # 'SELECT COUNT(*) FROM ids' arrived as the character '1', [int]'1' is 49,
-    # and the index reported 49 packages instead of 14752. A single comma in
+    # 'SELECT COUNT(*) FROM ids' would arrive as the character '1', and [int]'1'
+    # is 49 - the count of the first digit, not of the packages. A single comma in
     # front does not fix it either - the caller's own @() then wraps the whole
     # result once more, and every row sits one level too deep.
     foreach ($row in $sqlite::Query($Path, $Sql)) { , $row }

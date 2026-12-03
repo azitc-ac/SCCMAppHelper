@@ -244,8 +244,8 @@ try {
         Test-That 'DetectionMethod is a list' ((Find-UiaElement -Root $editor -AutomationId 'DetectionMethod' -TimeoutSeconds 3).Current.ControlType.ProgrammaticName -match 'ComboBox')
         Test-That 'DetectionPattern has a hint' ($null -ne (Find-UiaElement -Root $editor -AutomationId 'DetectionPatternHint' -TimeoutSeconds 3))
         # The hint follows the pick at once - SelectionChanged fires before the
-        # ComboBox's Text catches up, which once left the Registry hint under a
-        # File pattern.
+        # ComboBox's Text catches up, so reading Text would leave the Registry
+        # hint under a File pattern.
         $methodBox = Find-UiaElement -Root $editor -AutomationId 'DetectionMethod' -TimeoutSeconds 3
         $methodBox.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
         Start-Sleep -Milliseconds 300

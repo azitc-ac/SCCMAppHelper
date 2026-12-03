@@ -12,9 +12,8 @@
                 references, content on the distribution points, the two
                 per-application collections, the application, the package
                 folder on the share and the row in Apps.csv - the version is
-                gone from all three places the tool keeps in step. (Until
-                2026-09-16 the folder was a checkbox and the row was never
-                touched; the user wanted old versions gone, not half gone.)
+                gone from all three places the tool keeps in step, not
+                half gone.
 
     Two rules the code keeps throughout:
 
@@ -51,8 +50,8 @@ function Get-CMApplicationInventory {
     # only ever gets a copy. Mutating a hashtable works, "+=" does not.
     # Deployments and collections come from two provider queries for the whole
     # site, not from two cmdlets per application: Get-CMApplicationDeployment
-    # -Name and Get-CMDeviceCollection -Name cost about a second each, and with
-    # 22 applications the list took 34 s to read. SMS_ApplicationAssignment
+    # -Name and Get-CMDeviceCollection -Name cost about a second each, which
+    # adds up with every application in the site. SMS_ApplicationAssignment
     # carries the collection name of every deployment; SMS_Collection is asked
     # once for every name the owned patterns can produce (their fixed prefix).
     $namespace = 'root\SMS\site_{0}' -f $Config.siteCode
@@ -320,7 +319,7 @@ function Invoke-RetirePlan {
             # 4. The application last, so a failure above leaves something to
             #    retry - and only if nothing is still pointing at it. ConfigMgr
             #    does not enforce this: it will happily delete an application
-            #    that four others supersede and leave them referencing something
+            #    that others supersede and leave them referencing something
             #    that no longer exists, which no cmdlet can then clean up,
             #    because removing a supersedence needs the deployment type that
             #    has just been deleted.
