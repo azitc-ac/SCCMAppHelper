@@ -1866,7 +1866,7 @@ function Copy-PackageInstaller {
     $isStaged = $source.FullName.StartsWith($staging, [System.StringComparison]::OrdinalIgnoreCase)
 
     if ($isStaged) {
-        Move-Item -LiteralPath $source.FullName -Destination $target -Force
+        Move-Item -LiteralPath $source.FullName -Destination $target -Force # file, not a folder
         Write-Ok "Installer moved into Files: $($source.Name)"
         $stagingFolder = $source.DirectoryName
         if ($stagingFolder -ne $staging -and -not @(Get-ChildItem -LiteralPath $stagingFolder -Force -ErrorAction SilentlyContinue).Count) {
@@ -2401,6 +2401,23 @@ function Add-AppListRow {
 }
 
 <#
+    Renames a package folder in place, all or nothing. Directory.Move, not Move-Item:
+    the target is a sibling on the same volume, so this is one rename. Move-Item on a
+    folder under Windows PowerShell 5.1 moves file by file and, when one file is open,
+    stops with part of the package under the old name and part under the new one.
+#>
+function Rename-PackageFolder {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$NewName
+    )
+    $target = Join-Path (Split-Path -Parent $Path) $NewName
+    if (Test-Path -LiteralPath $target) { throw "Cannot rename [$(Split-Path -Leaf $Path)] to [$NewName] - that folder exists already." }
+    [System.IO.Directory]::Move($Path, $target)
+    return $target
+}
+
+<#
     Takes over a package that was not built by this tool - typically a PSADT
     folder created by hand or by another tool - by stamping its
     metadata into the PSADT script and appending it to the master list. Name
@@ -2436,9 +2453,7 @@ function Import-AppPackage {
     # the site's content location is set anew at the next publish anyway.
     $wanted = Get-AppFullName -Name $parsed.Name -Version $parsed.Version
     if ($parsed.Version -and $folderName -ne $wanted) {
-        $target = Join-Path (Split-Path -Parent $PackageRoot) $wanted
-        if (Test-Path -LiteralPath $target) { throw "Cannot rename [$folderName] to [$wanted] - that folder exists already." }
-        Move-Item -LiteralPath $PackageRoot -Destination $target
+        $target = Rename-PackageFolder -Path $PackageRoot -NewName $wanted
         Write-Ok "Folder renamed to [$wanted] - the naming convention."
         $PackageRoot = $target; $folderName = $wanted
         $content = Get-PackageContentPath -PackageRoot $PackageRoot -Config $Config

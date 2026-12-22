@@ -226,7 +226,7 @@ function Update-WingetIndex {
         Remove-Item -LiteralPath $fresh -Force -ErrorAction SilentlyContinue
         throw ("The downloaded index could not be read: {0}" -f $_.Exception.Message)
     }
-    Move-Item -LiteralPath $fresh -Destination $target -Force
+    Move-Item -LiteralPath $fresh -Destination $target -Force # file, not a folder
 
     [pscustomobject]@{ downloaded = (Get-Date).ToString('o'); packages = $count; schema = $schema; source = $script:WingetIndexUrl } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $folder 'index.json') -Encoding UTF8

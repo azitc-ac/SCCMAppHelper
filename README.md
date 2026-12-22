@@ -661,6 +661,16 @@ cancels back out. With the winget leg it really downloads an installer, confirms
 and builds the package - that is what the feature does, and both are easy to undo. It does
 need a reachable site, because the main window asks ConfigMgr for the site column.
 
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File .\Tests\Test-RenamePackageFolder.ps1
+```
+
+Checks that the import renames a package folder all or nothing: with one file held open the
+rename fails and every file stays under the old name; without a lock everything moves. Needs
+no site. Folders are renamed with `[System.IO.Directory]::Move`, not `Move-Item`, which under
+Windows PowerShell 5.1 moves a folder file by file and stops half way at an open file. Every
+remaining `Move-Item` carries a `# file, not a folder` note at the end of its line.
+
 Two constraints shaped the dialogs and are worth keeping in mind when adding one:
 
 * **Address a window by its `AutomationId`, not its title.** WPF derives a window's automation
