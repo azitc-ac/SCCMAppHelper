@@ -304,7 +304,7 @@ disabled where nothing belongs in it:
 | `MSI` | nothing - the ProductCode column, or the single MSI in `.\Files` | empty, PSADT deploys the MSI itself |
 | `Registry` | the uninstall key | yours |
 | `File` | the full path of the installed file | yours |
-| `Script` | nothing - `Content\SupportFiles\detection.ps1` | yours |
+| `Script` | nothing - `SupportFiles\detection.ps1` | yours |
 
 Picking `File` puts `%ProgramFiles%\` into the empty field as a starting point, and takes it
 back out if the method changes again. It is a stepping stone, not an answer: OK refuses a path
@@ -521,7 +521,7 @@ existence check.
 
 ### When a clause is not enough
 
-`DetectionMethod = Script` reads `Content\SupportFiles\detection.ps1` from the package, so
+`DetectionMethod = Script` reads `SupportFiles\detection.ps1` from the package (below `Content\` only in the Subfolder layout, directly in the package root in the default Flat layout), so
 hand written detection travels with the content. The tool copies it verbatim and only
 prepends its signature. ConfigMgr script detection evaluates:
 
